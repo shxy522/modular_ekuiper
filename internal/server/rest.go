@@ -205,7 +205,12 @@ func SourceCodeHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			errMsg := fmt.Errorf("package python failed, err:%v", err.Error())
 			conf.Log.Error(errMsg.Error())
-			handleError(w, errMsg, "Invalid body: Error decoding file json", logger)
+			// A failed build must never look like a successful ZIP download response.
+			http.Error(w, errMsg.Error(), http.StatusInternalServerError)
+			return
+		}
+		if dwnpath == "" {
+			http.Error(w, "package python failed: empty artifact URL", http.StatusInternalServerError)
 			return
 		}
 		jsonResponse(dwnpath, w, logger)
