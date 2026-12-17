@@ -82,6 +82,5 @@ jobs:
         path: log/stream.log
 
   run_fvt_tests:
-    needs:
-      - run_unit_tests
+    # The integration jobs build their own binaries and do not use the unit-test workspace.
     uses: ./.github/workflows/run_fvt_tests.yaml

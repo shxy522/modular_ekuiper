@@ -36,16 +36,16 @@ jobs:
           - 18083:18083
 
     steps:
-    - uses: actions/setup-go@v3
+    - uses: actions/setup-go@v5
       with:
         go-version: '1.20'
-    - uses: actions/setup-java@v3
+    - uses: actions/setup-java@v4
       with:
         distribution: zulu
         java-version: '8' # The JDK version to make available on the path.
         java-package: jdk # (jre, jdk, or jdk+fx) - defaults to jdk
         architecture: x64 # (x64 or x86) - defaults to x64
-    - uses: actions/setup-python@v4  # For the test of python portable plugin
+    - uses: actions/setup-python@v5  # For the test of python portable plugin
       with:
         python-version: '3.x'
         architecture: 'x64'
@@ -53,37 +53,15 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install pynng
+    - uses: actions/checkout@v4
     - name: install jmeter
-      timeout-minutes: 10
-      env:
-          JMETER_VERSION: 5.4.3
-      run: |
-        wget --no-check-certificate -O /tmp/apache-jmeter.tgz https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-$JMETER_VERSION.tgz
-        cd /tmp && tar -xvf apache-jmeter.tgz
-        echo "jmeter.save.saveservice.output_format=xml" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-        echo "jmeter.save.saveservice.response_data.on_error=true" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-        wget -O /tmp/apache-jmeter-$JMETER_VERSION/lib/ext/mqtt-xmeter-1.13-jar-with-dependencies.jar https://github.com/emqx/mqtt-jmeter/raw/master/Download/v1.13.0/mqtt-xmeter-1.13-jar-with-dependencies.jar
-        ln -s /tmp/apache-jmeter-$JMETER_VERSION /opt/jmeter
-    - name: install tdengine client
-      timeout-minutes: 10
-      env:
-        TD_VERSION: 2.4.0.18
-      run: |
-        if [ "$(uname -m)" = "x86_64" ]; then
-          wget "https://www.taosdata.com/assets-download/TDengine-client-$TD_VERSION-Linux-x64.tar.gz" -O /tmp/TDengine-client-2.4.0.18.tar.gz;
-        fi;
-        if [ "$(uname -m)" = "aarch64" ]; then
-          wget "https://www.taosdata.com/assets-download/TDengine-client-$TD_VERSION-Linux-aarch64.tar.gz" -O /tmp/TDengine-client-2.4.0.18.tar.gz;
-        fi;
-        tar -zxvf /tmp/TDengine-client-$TD_VERSION.tar.gz
-        cd TDengine-client-$TD_VERSION && ./install_client.sh
-    - uses: actions/checkout@v3
+      run: bash test/install_jmeter.sh
     - name: build kuiper
       run: |
         sudo apt-get update && sudo apt-get install pkg-config libczmq-dev -y
         make build_with_edgex
         go build -trimpath --buildmode=plugin -o plugins/sources/Zmq.so extensions/sources/zmq/zmq.go
-        go build -trimpath --buildmode=plugin -o plugins/functions/Image.so extensions/functions/image/*.go
+        go build -trimpath --buildmode=plugin -o plugins/functions/Image.so ./extensions/functions/image
         echo "KUIPER_LOG_PATH=_build/kuiper-crrc-$(git describe --tags --always)-$(uname -s | tr "[A-Z]" "[a-z]")-amd64/log" >> $GITHUB_ENV
     - name: run edgex && kuiper
       run: |
@@ -92,12 +70,12 @@ jobs:
     - name: run fvt tests
       timeout-minutes: 12
       run: ./test/run_jmeter.sh with_edgex=true
-    - uses: actions/upload-artifact@v3
+    - uses: actions/upload-artifact@v4
       if: always()
       with:
         name: kuiper_logs_with_edgex
         path: ${{ env.KUIPER_LOG_PATH }}
-    - uses: actions/upload-artifact@v3
+    - uses: actions/upload-artifact@v4
       if: always()
       with:
         name: jmeter_logs_with_edgex
@@ -141,29 +119,21 @@ jobs:
           - 18083:18083
 
     steps:
-      - uses: actions/setup-go@v3
+      - uses: actions/setup-go@v5
         with:
           go-version: '1.20'
-      - uses: actions/setup-java@v3
+      - uses: actions/setup-java@v4
         with:
           distribution: zulu
           java-version: '8' # The JDK version to make available on the path.
           java-package: jdk # (jre, jdk, or jdk+fx) - defaults to jdk
           architecture: x64 # (x64 or x86) - defaults to x64
+      - uses: actions/checkout@v4
       - name: install jmeter
-        timeout-minutes: 10
-        env:
-          JMETER_VERSION: 5.4.3
-        run: |
-          wget --no-check-certificate -O /tmp/apache-jmeter.tgz https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-$JMETER_VERSION.tgz
-          cd /tmp && tar -xvf apache-jmeter.tgz
-          echo "jmeter.save.saveservice.output_format=xml" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-          echo "jmeter.save.saveservice.response_data.on_error=true" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-          wget -O /tmp/apache-jmeter-$JMETER_VERSION/lib/ext/mqtt-xmeter-1.13-jar-with-dependencies.jar https://github.com/emqx/mqtt-jmeter/raw/master/Download/v1.13.0/mqtt-xmeter-1.13-jar-with-dependencies.jar
-          ln -s /tmp/apache-jmeter-$JMETER_VERSION /opt/jmeter
-      - uses: actions/checkout@v3
+        run: bash test/install_jmeter.sh
       - name: build kuiper
         run: |
+          sudo apt-get update && sudo apt-get install pkg-config libczmq-dev -y
           make build_with_edgex
           echo "KUIPER_LOG_PATH=_build/kuiper-crrc-$(git describe --tags --always)-$(uname -s | tr "[A-Z]" "[a-z]")-amd64/log" >> $GITHUB_ENV
       - name: run edgex && kuiper
@@ -182,12 +152,12 @@ jobs:
           fvt_dir=`pwd`
           /opt/jmeter/bin/jmeter.sh -Jjmeter.save.saveservice.output_format=xml -n -t test/redis_kv_storage.jmx -Dfvt="$fvt_dir" -l jmeter_logs/redis_kv_storage.jtl -j jmeter_logs/redis_kv_storage.log
 
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: kuiper_logs_redis_storage
           path: ${{ env.KUIPER_LOG_PATH }}
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: jmeter_logs_redis_storage
@@ -210,58 +180,21 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-    - uses: actions/checkout@v3
-    - uses: actions/setup-java@v3
-      with:
-        distribution: zulu
-        java-version: '8' # The JDK version to make available on the path.
-        java-package: jdk # (jre, jdk, or jdk+fx) - defaults to jdk
-        architecture: x64 # (x64 or x86) - defaults to x64
-    - name: install jmeter
-      timeout-minutes: 10
-      env:
-          JMETER_VERSION: 5.4.3
-      run: |
-        wget --no-check-certificate -O /tmp/apache-jmeter.tgz https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-$JMETER_VERSION.tgz
-        cd /tmp && tar -xvf apache-jmeter.tgz
-        echo "jmeter.save.saveservice.output_format=xml" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-        echo "jmeter.save.saveservice.response_data.on_error=true" >> /tmp/apache-jmeter-$JMETER_VERSION/user.properties
-        wget -O /tmp/apache-jmeter-$JMETER_VERSION/lib/ext/mqtt-xmeter-1.13-jar-with-dependencies.jar https://github.com/emqx/mqtt-jmeter/raw/master/Download/v1.13.0/mqtt-xmeter-1.13-jar-with-dependencies.jar
-        ln -s /tmp/apache-jmeter-$JMETER_VERSION /opt/jmeter
-    - name: setup jmeter
-      timeout-minutes: 10
-      run: |
-        wget -O "/opt/jmeter/lib/json-lib-2.4-jdk15.jar" https://repo1.maven.org/maven2/net/sf/json-lib/json-lib/2.4/json-lib-2.4-jdk15.jar
-        wget -O "/opt/jmeter/lib/commons-beanutils-1.8.0.jar" https://repo1.maven.org/maven2/commons-beanutils/commons-beanutils/1.8.0/commons-beanutils-1.8.0.jar
-        wget -O "/opt/jmeter/lib/commons-collections-3.2.1.jar" https://repo1.maven.org/maven2/commons-collections/commons-collections/3.2.1/commons-collections-3.2.1.jar
-        wget -O "/opt/jmeter/lib/commons-lang-2.5.jar" https://repo1.maven.org/maven2/commons-lang/commons-lang/2.5/commons-lang-2.5.jar
-        wget -O "/opt/jmeter/lib/commons-logging-1.1.1.jar" https://repo1.maven.org/maven2/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar
-        wget -O "/opt/jmeter/lib/ezmorph-1.0.6.jar" https://repo1.maven.org/maven2/net/sf/ezmorph/ezmorph/1.0.6/ezmorph-1.0.6.jar
-    - name: install docker
-      run: |
-        sudo apt-get remove docker docker-engine docker.io containerd runc
-        sudo apt-get update
-        sudo apt-get install -y apt-transport-https ca-certificates curl gnupg-agent software-properties-common
-        curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
-        sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable"
-        sudo apt-get update
-        sudo apt-get install -y docker-ce docker-ce-cli containerd.io
+    - uses: actions/checkout@v4
     - name: install k3s
       env:
         KUBECONFIG: "/etc/rancher/k3s/k3s.yaml"
       run: |
         sudo sh -c "echo \"127.0.0.1 $(hostname)\" >> /etc/hosts"
-        curl -sfL https://get.k3s.io | sh -
-        sudo chmod 644 /etc/rancher/k3s/k3s.yaml
-        kubectl cluster-info
-    - name: install helm
-      run: |
-        curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/master/scripts/get-helm-3
-        sudo chmod 700 get_helm.sh
-        sudo ./get_helm.sh
-        helm version
+        curl -fsSL https://get.k3s.io -o /tmp/install-k3s.sh
+        sudo sh /tmp/install-k3s.sh --disable traefik
+        sudo chown "$USER" "$KUBECONFIG"
+        kubectl wait --for=condition=Ready nodes --all --timeout=120s
+    - uses: azure/setup-helm@v4
+      with:
+        version: v3.17.3
     - name: build kuiper for docker
-      run: sudo docker build --no-cache -t lfedge/ekuiper:$(git describe --tags --alway) -f deploy/docker/Dockerfile .
+      run: docker build -t lfedge/ekuiper:$(git describe --tags --always) -f deploy/docker/Dockerfile-slim-python .
     - name: run emqx on chart
       env:
         KUBECONFIG: "/etc/rancher/k3s/k3s.yaml"
@@ -269,12 +202,7 @@ jobs:
       run: |
         helm repo add emqx https://repos.emqx.io/charts
         helm repo update
-        helm install emqx --set replicaCount=1 emqx/emqx
-        while [ "$(kubectl get StatefulSet -l app.kubernetes.io/name=emqx -o jsonpath='{.items[0].status.replicas}')" \
-          != "$(kubectl get StatefulSet -l app.kubernetes.io/name=emqx -o jsonpath='{.items[0].status.readyReplicas}')" ]; do
-          echo "waiting emqx started"
-          sleep 10
-        done
+        helm install emqx --set replicaCount=1 emqx/emqx --wait --timeout 4m
     - name: run kuiper for chart
       env:
         KUBECONFIG: "/etc/rancher/k3s/k3s.yaml"
@@ -283,24 +211,25 @@ jobs:
         version=$(git describe --tags --always)
         emqx_address=$(kubectl get svc --namespace default emqx -o jsonpath="{.spec.clusterIP}")
 
-        sudo docker save lfedge/ekuiper:$version -o kuier.tar.gz
-        sudo k3s ctr image import kuier.tar.gz
+        docker save "lfedge/ekuiper:$version" | sudo k3s ctr images import -
 
         sed -i -r "s/^appVersion: .*$/appVersion: \"${version}\"/g" deploy/chart/ekuiper/Chart.yaml
         sed -i -r 's/  pullPolicy: .*$/  pullPolicy: Never/g' deploy/chart/ekuiper/values.yaml
 
         helm install ekuiper deploy/chart/ekuiper --debug --dry-run
         helm install ekuiper deploy/chart/ekuiper
-        while [ "$(kubectl get pods -l app.kubernetes.io/name=ekuiper -o json | jq '.items[0].status.containerStatuses[] | select(.ready==true) | .containerID')" = "" ]; do
-            echo "=============================="
-            kubectl get pods
-            echo "=============================="
-            echo "waiting ekuiper started"
-            sleep 10
-        done
+        kubectl rollout status deployment/ekuiper --timeout=180s
         ekuiper_address=$(kubectl get svc --namespace default ekuiper -o jsonpath="{.spec.clusterIP}")
         if [ $(curl -w %{http_code} -fsSL -o /dev/null $ekuiper_address:9081) != 200 ];then
           ekuiper_pod=$(kubectl get pod -l app.kubernetes.io/instance=ekuiper -o jsonpath="{.items[0].metadata.name}")
           kubectl logs $ekuiper_pod
           exit 1;
         fi
+    - name: Diagnose chart startup
+      if: failure()
+      env:
+        KUBECONFIG: "/etc/rancher/k3s/k3s.yaml"
+      run: |
+        kubectl get pods -A -o wide
+        kubectl get events --sort-by=.lastTimestamp
+        kubectl logs deployment/ekuiper --tail=100
