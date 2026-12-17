@@ -21,13 +21,12 @@ version=5.4.3
 archive="apache-jmeter-$version.tgz"
 sha512=e88802cc0dfcd6a2c8554911ae4574d7cfafcc8c6be6ade810b4677b7351831b0680d81cf2b0fb5bb4b9b3cf437528a044d7da74214a1bee351b273dbb53e439
 cd "${RUNNER_TEMP:-/tmp}"
-for base in https://archive.apache.org/dist https://repo.huaweicloud.com/apache; do
-    if curl -fsSL --connect-timeout 10 --max-time 90 "$base/jmeter/binaries/$archive" -o "$archive" &&
-        echo "$sha512  $archive" | sha512sum -c -; then
-        break
-    fi
-done
-echo "$sha512  $archive" | sha512sum -c -
+# Verify both download locations against the checksum published by Apache.
+fetch_jmeter() {
+    curl -fsSL --connect-timeout 10 --max-time "$2" "$1/jmeter/binaries/$archive" -o "$archive" &&
+        echo "$sha512  $archive" | sha512sum -c -
+}
+fetch_jmeter https://repo.huaweicloud.com/apache 120 || fetch_jmeter https://archive.apache.org/dist 360
 tar -xzf "$archive"
 home="$PWD/apache-jmeter-$version"
 echo "jmeter.save.saveservice.output_format=xml" >> "$home/bin/user.properties"

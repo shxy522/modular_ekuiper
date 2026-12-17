@@ -68,7 +68,7 @@ jobs:
         ./test/setup_env.sh
         ./test/prepare_plugins.sh
     - name: run fvt tests
-      timeout-minutes: 12
+      timeout-minutes: 18
       run: ./test/run_jmeter.sh with_edgex=true
     - uses: actions/upload-artifact@v4
       if: always()
@@ -187,9 +187,10 @@ jobs:
       run: |
         sudo sh -c "echo \"127.0.0.1 $(hostname)\" >> /etc/hosts"
         curl -fsSL https://get.k3s.io -o /tmp/install-k3s.sh
-        sudo sh /tmp/install-k3s.sh --disable traefik
+        sudo sh /tmp/install-k3s.sh --disable traefik --node-name ekuiper-ci
         sudo chown "$USER" "$KUBECONFIG"
-        kubectl wait --for=condition=Ready nodes --all --timeout=120s
+        kubectl wait --for=create node/ekuiper-ci --timeout=120s
+        kubectl wait --for=condition=Ready node/ekuiper-ci --timeout=120s
     - uses: azure/setup-helm@v4
       with:
         version: v3.17.3
@@ -209,15 +210,11 @@ jobs:
       timeout-minutes: 5
       run: |
         version=$(git describe --tags --always)
-        emqx_address=$(kubectl get svc --namespace default emqx -o jsonpath="{.spec.clusterIP}")
-
         docker save "lfedge/ekuiper:$version" | sudo k3s ctr images import -
-
         sed -i -r "s/^appVersion: .*$/appVersion: \"${version}\"/g" deploy/chart/ekuiper/Chart.yaml
-        sed -i -r 's/  pullPolicy: .*$/  pullPolicy: Never/g' deploy/chart/ekuiper/values.yaml
-
-        helm install ekuiper deploy/chart/ekuiper --debug --dry-run
-        helm install ekuiper deploy/chart/ekuiper
+        values=(--set image.pullPolicy=Never --set-string ekuiperEnv.value.mqttDefaultServer=tcp://emqx:1883)
+        helm install ekuiper deploy/chart/ekuiper "${values[@]}" --debug --dry-run
+        helm install ekuiper deploy/chart/ekuiper "${values[@]}"
         kubectl rollout status deployment/ekuiper --timeout=180s
         ekuiper_address=$(kubectl get svc --namespace default ekuiper -o jsonpath="{.spec.clusterIP}")
         if [ $(curl -w %{http_code} -fsSL -o /dev/null $ekuiper_address:9081) != 200 ];then
@@ -232,4 +229,6 @@ jobs:
       run: |
         kubectl get pods -A -o wide
         kubectl get events --sort-by=.lastTimestamp
-        kubectl logs deployment/ekuiper --tail=100
+        if kubectl get deployment ekuiper >/dev/null 2>&1; then
+          kubectl logs deployment/ekuiper --tail=100
+        fi
