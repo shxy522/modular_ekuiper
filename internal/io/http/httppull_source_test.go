@@ -282,8 +282,9 @@ func TestConfigure(t *testing.T) {
 		{
 			name: "wrong tls",
 			props: map[string]interface{}{
-				"url":               "http://localhost:9090/",
-				"certificationPath": wrongPath,
+				"url":                "http://localhost:9090/",
+				"certificationPath":  wrongPath,
+				"insecureSkipVerify": false,
 			},
 			err: fmt.Errorf(fmt.Sprintf("stat %s: no such file or directory", wrongPath)),
 		},

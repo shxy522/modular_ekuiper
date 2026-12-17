@@ -19,6 +19,7 @@ import (
 	"database/sql"
 	"encoding/gob"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/lf-edge/ekuiper/internal/conf"
@@ -72,7 +73,10 @@ func (kv *sqlKvStore) Setnx(key string, value interface{}) error {
 				errMsg.WriteString(fmt.Sprintf("lastCreated:%v ", lastCreatedTS))
 			}
 			errMsgS := errMsg.String()
-			conf.Log.Errorf(errMsgS)
+			conf.Log.Error(errMsgS)
+			if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+				return fmt.Errorf("Item %s already exists", key)
+			}
 			err = fmt.Errorf("store item %s failed, msg:%v", key, errMsgS)
 		} else {
 			conf.Log.Infof("store %s.%s success", kv.table, key)
