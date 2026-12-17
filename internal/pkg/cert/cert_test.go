@@ -28,6 +28,7 @@ func TestGenerateTLSForClient(t *testing.T) {
 			},
 			want: &tls.Config{
 				InsecureSkipVerify: true,
+				MinVersion:         tls.VersionTLS12,
 			},
 			wantErr: false,
 		},
@@ -35,7 +36,7 @@ func TestGenerateTLSForClient(t *testing.T) {
 			name: "no cert/key",
 			args: args{
 				Opts: TlsConfigurationOptions{
-					SkipCertVerify: true,
+					SkipCertVerify: false,
 					CertFile:       "not_exist.crt",
 					KeyFile:        "not_exist.key",
 					CaFile:         "",
@@ -45,10 +46,10 @@ func TestGenerateTLSForClient(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "no cert/key",
+			name: "missing CA file",
 			args: args{
 				Opts: TlsConfigurationOptions{
-					SkipCertVerify: true,
+					SkipCertVerify: false,
 					CertFile:       "",
 					KeyFile:        "",
 					CaFile:         "not_exist.crt",
@@ -60,7 +61,7 @@ func TestGenerateTLSForClient(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := GenerateTLSForClient(tt.args.Opts)
+			got, err := GenerateTLSForClient(&tt.args.Opts)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("GenerateTLSForClient() error = %v, wantErr %v", err, tt.wantErr)
 				return

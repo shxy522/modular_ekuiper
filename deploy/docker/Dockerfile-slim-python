@@ -23,15 +23,14 @@ RUN make build_without_edgex
 
 ENV GOPROXY https://goproxy.cn
 
-FROM python:3.8.12-slim-bullseye
+FROM python:3.8.20-slim-bookworm
 
 COPY --from=builder /go/kuiper/_build/kuiper-* /kuiper/
 COPY ./deploy/docker/docker-entrypoint.sh /usr/bin/docker-entrypoint.sh
 COPY ./sdk/python /sdk/python
 
-RUN  apt-get clean
 RUN apt-get update \
-    && apt-get install -y pkg-config libczmq-dev wget cmake libffi-dev git gnutls-bin ffmpeg\
+    && apt-get install -y pkg-config libczmq-dev wget cmake libffi-dev git gnutls-bin ffmpeg fontconfig \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
@@ -46,7 +45,7 @@ RUN pip install --no-cache-dir \
 
 # 安装Python依赖包
 RUN pip install --no-cache-dir \
-    opencv-python \
+    opencv-python-headless==4.13.0.92 \
     grpcio \
     grpcio-tools \
     numpy \
@@ -56,6 +55,10 @@ RUN pip install --no-cache-dir \
 RUN python3 setup.py sdist && python3 setup.py install
 
 RUN sh install.sh
+
+# Exercise the image operator without a display server or Qt runtime.
+RUN python3 -c "import cv2, numpy as np; cv2.Canny(np.zeros((16, 16), dtype=np.uint8), 100, 200)" \
+    && python3 -m pip check
 
 # 设置清华源
 RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple

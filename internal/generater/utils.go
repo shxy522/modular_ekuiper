@@ -30,11 +30,13 @@ func Zip(zipPath string, paths ...string) error {
 	if err := os.MkdirAll(filepath.Dir(zipPath), os.ModePerm); err != nil {
 		return err
 	}
-	archive, err := os.Create(zipPath)
+	// Publish only after every file and the ZIP central directory are written.
+	archive, err := os.CreateTemp(filepath.Dir(zipPath), ".package-*.tmp")
 	if err != nil {
 		return err
 	}
 	defer archive.Close()
+	defer os.Remove(archive.Name())
 
 	// new zip writer
 	zipWriter := zip.NewWriter(archive)
@@ -61,15 +63,20 @@ func Zip(zipPath string, paths ...string) error {
 			header.Method = zip.Deflate
 
 			// set relative path of a file as the header name
-			header.Name, err = filepath.Rel(filepath.Dir(srcPath), path)
+			header.Name, err = filepath.Rel(srcPath, path)
 			if err != nil {
 				return err
 			}
-			if info.IsDir() {
-				header.Name += string(os.PathSeparator)
+			if header.Name == "." {
+				if info.IsDir() {
+					return nil
+				}
+				header.Name = filepath.Base(srcPath)
 			}
-
-			header.Name = strings.TrimPrefix(header.Name, srcPath+"/")
+			header.Name = filepath.ToSlash(header.Name)
+			if info.IsDir() {
+				header.Name += "/"
+			}
 
 			// create writer for the file header and save content of the file
 			headerWriter, err := zipWriter.CreateHeader(header)
@@ -91,7 +98,13 @@ func Zip(zipPath string, paths ...string) error {
 			return err
 		}
 	}
-	return nil
+	if err := zipWriter.Close(); err != nil {
+		return err
+	}
+	if err := archive.Close(); err != nil {
+		return err
+	}
+	return os.Rename(archive.Name(), zipPath)
 }
 
 // ExternalIP 获取ip

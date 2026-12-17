@@ -28,6 +28,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 
 	"github.com/lf-edge/ekuiper/internal/conf"
@@ -145,6 +146,7 @@ func NewFileFunc(w *wrapperFunc) FileFunc {
 
 type PythonCodePackage struct {
 	meta           *wrapperMeta
+	workDir        string
 	packageDir     string
 	zipDir         string
 	pkgname        string
@@ -174,6 +176,9 @@ type sinksWrapper struct {
 }
 
 func newPythonCodePackage(u *wrapperMeta) (*PythonCodePackage, error) {
+	if u.PkgName == "" || u.PkgName == "." || u.PkgName == ".." || strings.ContainsAny(u.PkgName, "/\\") {
+		return nil, fmt.Errorf("invalid package name")
+	}
 	p := &PythonCodePackage{
 		meta:       u,
 		packageDir: "",
@@ -194,17 +199,24 @@ func newPythonCodePackage(u *wrapperMeta) (*PythonCodePackage, error) {
 	p.HostIP = IP.String()
 
 	p.pkgname = u.PkgName
-	p.packageDir = u.PkgName
+	// Requests for the same plugin must never share files or clean each other's build.
+	p.workDir, err = os.MkdirTemp("", "ekuiper-package-")
+	if err != nil {
+		return nil, err
+	}
+	p.packageDir = filepath.Join(p.workDir, u.PkgName)
 
 	p.functions.functionsDir = path.Join(p.packageDir, "functions")
-	_ = os.MkdirAll(p.functions.functionsDir, fs.ModePerm)
 	p.sinks.sinksDir = path.Join(p.packageDir, "sinks")
-	_ = os.MkdirAll(p.sinks.sinksDir, fs.ModePerm)
 	p.sources.sourcesDir = path.Join(p.packageDir, "sources")
-	_ = os.MkdirAll(p.sources.sourcesDir, fs.ModePerm)
 
 	p.zipDir = "web/common/static"
-	_ = os.MkdirAll(p.zipDir, fs.ModePerm)
+	for _, dir := range []string{p.functions.functionsDir, p.sinks.sinksDir, p.sources.sourcesDir, p.zipDir} {
+		if err := os.MkdirAll(dir, fs.ModePerm); err != nil {
+			p.clean()
+			return nil, err
+		}
+	}
 	p.functions.wrapperFileInstanceMap = make(map[string]string)
 	p.sources.sourceInstanceMap = make(map[string]string)
 	p.sinks.sinkInstanceMap = make(map[string]string)
@@ -282,7 +294,7 @@ func (p *PythonCodePackage) genSinksConfigFile() error {
 }
 
 func (p *PythonCodePackage) clean() {
-	_ = os.RemoveAll(p.packageDir)
+	_ = os.RemoveAll(p.workDir)
 }
 
 // urlBaseName 提取下载地址的落盘文件名：URL 形态取 path 段（剥除 query，
@@ -303,10 +315,11 @@ func (p *PythonCodePackage) copySourcePythonFile() error {
 			return err
 		}
 		fileContent, err := io.ReadAll(file)
+		file.Close()
 		if err != nil {
 			return err
 		}
-		baseFilePath := "/kuiper/plugins/portable/" + p.packageDir + "/"
+		baseFilePath := "/kuiper/plugins/portable/" + p.pkgname + "/"
 
 		config := map[string]interface{}{
 			"BASEPATH": baseFilePath,
@@ -341,6 +354,7 @@ func (p *PythonCodePackage) copyOtherFile() error {
 			return err
 		}
 		fileContent, err := io.ReadAll(file)
+		file.Close()
 		if err != nil {
 			return err
 		}
@@ -441,7 +455,8 @@ func (p *PythonCodePackage) generateMainFile() error {
 }
 
 func (p *PythonCodePackage) generateZipFile() (string, error) {
-	pkgZip := p.zipDir + "/" + p.pkgname + ".zip"
+	// Only this successful build's URL may be installed; never reuse a fixed ZIP URL.
+	pkgZip := p.zipDir + "/" + p.pkgname + "-" + uuid.NewString() + ".zip"
 	err := Zip(pkgZip, p.packageDir)
 	if err != nil {
 		return "", err
@@ -513,6 +528,8 @@ func (f *wrapperFunc) generateFunctionWrapper(p *PythonCodePackage, tmpl string)
 	if strings.HasSuffix(baseName, ".py") {
 		p.sourceFilesPath = append(p.sourceFilesPath, f.FilesPath)
 		PythonModules = strings.TrimSuffix(baseName, ".py")
+	} else {
+		return fmt.Errorf("function %s requires a Python source file", f.Name)
 	}
 
 	for _, file := range f.OtherFilePath {

@@ -38,7 +38,7 @@ jobs:
         mkdir -p log
         mkdir -p plugins/sinks
         sed -i -r "s/debug: .*/debug: true/1" etc/kuiper.yaml
-        go build --buildmode=plugin -o plugins/sources/Random@v2.0.0.so extensions/sources/random/random.go
+        go build --buildmode=plugin -o plugins/sources/Random@v2.0.0.so ./internal/topo/topotest/plugin/testdata/random
         cp extensions/sources/random/random.yaml etc/sources/random.yaml
         go build --buildmode=plugin -o plugins/functions/Echo.so extensions/functions/echo/echo.go
         go build --buildmode=plugin -o plugins/functions/CountPlusOne@v1.0.0.so extensions/functions/countPlusOne/countPlusOne.go
@@ -58,7 +58,8 @@ jobs:
         go test --tags="edgex msgpack script test" --cover -covermode=atomic -coverpkg=github.com/lf-edge/ekuiper/internal/topo -coverprofile=topotest-plugin.out github.com/lf-edge/ekuiper/internal/topo/topotest/plugin
     - name: Run test case
       run: |
-        go test --tags="edgex msgpack script test" --cover -covermode=atomic -coverpkg=./... -coverprofile=coverage.out $(go list ./... | grep -v "github.com/lf-edge/ekuiper/internal/topo/topotest/plugin")
+        # Run packages serially because they create and remove the same SQLite files under data/.
+        go test -p 1 --tags="edgex msgpack script test" --cover -covermode=atomic -coverpkg=./... -coverprofile=coverage.out $(go list ./... | grep -v "github.com/lf-edge/ekuiper/internal/topo/topotest/plugin")
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3
       with:
@@ -81,6 +82,5 @@ jobs:
         path: log/stream.log
 
   run_fvt_tests:
-    needs:
-      - run_unit_tests
+    # The integration jobs build their own binaries and do not use the unit-test workspace.
     uses: ./.github/workflows/run_fvt_tests.yaml

@@ -203,11 +203,11 @@ func TestDataOut(t *testing.T) {
 	for i < 2 { // normal start and restart
 		client, err := createMockSinkChannel(sctx)
 		if err != nil {
-			t.Errorf("phase %d create client error %v", i, err)
+			t.Fatalf("phase %d create client error %v", i, err)
 		}
-		ch, err := CreateSinkChannel(sctx, 0)
+		ch, err := CreateSinkChannel(sctx, sctx.GetInstanceId())
 		if err != nil {
-			t.Errorf("phase %d create channel error %v", i, err)
+			t.Fatalf("phase %d create channel error %v", i, err)
 		}
 		go func() {
 			c := 0

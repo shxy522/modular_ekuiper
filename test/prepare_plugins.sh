@@ -51,7 +51,7 @@ if [ -f "$FILE" ]; then
     echo "$FILE exists, not requried to build plugin."
 else
     echo "$FILE does not exist, will build the plugin."
-    go build -trimpath --buildmode=plugin -o ../plugins/functions/Image.so ../extensions/functions/image/*.go
+    go build -trimpath --buildmode=plugin -o ../plugins/functions/Image.so ../extensions/functions/image
 fi
 
 mv ../plugins/functions/Image.so .
@@ -65,11 +65,11 @@ if [ -f "$FILE" ]; then
     echo "$FILE exists, not requried to build plugin."
 else
     echo "$FILE does not exist, will build the plugin."
-    go build -trimpath --buildmode=plugin -o ../plugins/sinks/Tdengine.so ../extensions/sinks/tdengine/*.go
+    go build -trimpath --buildmode=plugin -o ../plugins/sinks/Tdengine.so ./plugins/testdata/tdengine
 fi
 
 mv ../plugins/sinks/Tdengine.so .
-mv ../extensions/sinks/tdengine/tdengine.json .
+cp ../extensions/sinks/tdengine/tdengine.json .
 zip tdengine.zip Tdengine.so tdengine.json
 rm -rf Tdengine.so
 
@@ -79,11 +79,11 @@ if [ -f "$FILE" ]; then
     echo "$FILE exists, not required to build plugin."
 else
     echo "$FILE does not exist, will build the plugin."
-    go build -trimpath --buildmode=plugin -o ../plugins/sinks/Sql.so ../extensions/sinks/sql/*.go
+    go build -trimpath --buildmode=plugin -o ../plugins/sinks/Sql.so ./plugins/testdata/sqlsink
 fi
 
 mv ../plugins/sinks/Sql.so .
-cp ../extensions/sources/sql/sql.json .
+cp ../extensions/sinks/sql/sql.json .
 zip sql.zip Sql.so sql.json
 rm -rf Sql.so
 
@@ -92,7 +92,7 @@ if [ -f "$FILE" ]; then
     echo "$FILE exists, not required to build plugin."
 else
     echo "$FILE does not exist, will build the plugin."
-    go build -trimpath --buildmode=plugin -o ../plugins/sources/Sql.so ../extensions/sources/sql/*.go
+    go build -trimpath --buildmode=plugin -o ../plugins/sources/Sql.so ./plugins/testdata/sqlsource
 fi
 
 mv ../plugins/sources/Sql.so .

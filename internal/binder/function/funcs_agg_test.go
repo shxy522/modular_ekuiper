@@ -328,6 +328,11 @@ func TestAggFuncNil(t *testing.T) {
 			r, b = function.check([]interface{}{nil})
 			require.True(t, b, fmt.Sprintf("%v failed", name))
 			require.Nil(t, r, fmt.Sprintf("%v failed", name))
+		case "fold_into_list":
+			values := []interface{}{nil}
+			r, b := function.exec(fctx, []interface{}{values})
+			require.True(t, b)
+			require.Equal(t, []interface{}{nil}, r)
 		case "collect":
 			r, b := function.exec(fctx, []interface{}{nil})
 			require.True(t, b, fmt.Sprintf("%v failed", name))
